@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ParseLab — Compiler Design Parsing Table Constructor</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07070f;--bg2:#0e0e1c;--bg3:#13132a;--bg4:#1a1a35;
+  --acc:#ff3e6c;--acc2:#ff6b8a;--grn:#00e5b0;--grn2:#00c49a;
+  --ylw:#ffb830;--blu:#4d9fff;--pur:#a855f7;
+  --txt:#e8e8f0;--dim:#6b6b8a;--dim2:#9999b8;
+  --brd:rgba(255,255,255,0.07);--brd2:rgba(255,255,255,0.12);
+  --shadow:0 8px 32px rgba(0,0,0,0.6);
+}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:'JetBrains Mono',monospace;overflow:hidden}
+
+/* Animated background grid */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(0,229,176,0.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,229,176,0.03) 1px,transparent 1px);
+  background-size:40px 40px;
+  pointer-events:none;z-index:0;
+}
+
+#app{position:relative;z-index:1;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+/* ─── TOP BAR ─── */
+.topbar{
+  background:rgba(7,7,15,0.95);
+  border-bottom:1px solid var(--brd2);
+  padding:0 20px;
+  height:52px;
+  display:flex;align-items:center;gap:16px;
+  backdrop-filter:blur(20px);
+  flex-shrink:0;
+  position:relative;
+}
+.topbar::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--acc),var(--grn),transparent);
+  opacity:0.6;
+}
+.logo{
+  font-family:'Syne',sans-serif;font-size:18px;font-weight:800;
+  color:var(--txt);letter-spacing:-0.5px;white-space:nowrap;
+  display:flex;align-items:center;gap:6px;
+}
+.logo-icon{
+  width:28px;height:28px;border-radius:6px;
+  background:linear-gradient(135deg,var(--acc),var(--pur));
+  display:flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:700;color:#fff;
+  font-family:'JetBrains Mono',monospace;
+}
+.logo-sub{font-size:10px;color:var(--dim);font-weight:400;letter-spacing:1px}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto}
+.tbtn{
+  background:transparent;border:1px solid var(--brd2);color:var(--dim2);
+  padding:5px 11px;border-radius:5px;cursor:pointer;font-size:10px;
+  font-family:'JetBrains Mono',monospace;letter-spacing:0.5px;
+  transition:all 0.15s;white-space:nowrap;
+}
+.tbtn:hover{background:rgba(255,255,255,0.06);border-color:var(--grn);color:var(--grn)}
+.tbtn.red:hover{border-color:var(--acc);color:var(--acc)}
+
+/* ─── MAIN LAYOUT ─── */
+.main{display:flex;flex:1;overflow:hidden}
+
+/* ─── SIDEBAR ─── */
+.sidebar{
+  width:270px;flex-shrink:0;
+  background:var(--bg2);
+  border-right:1px solid var(--brd);
+  display:flex;flex-direction:column;
+  overflow-y:auto;
+}
+.sidebar-section{padding:16px;border-bottom:1px solid var(--brd)}
+.s-label{
+  font-size:9px;text-transform:uppercase;letter-spacing:2px;
+  color:var(--dim);margin-bottom:10px;display:flex;align-items:center;gap:6px;
+}
+.s-label::after{content:'';flex:1;height:1px;background:var(--brd)}
+
+.grammar-area{
+  background:var(--bg);
+  border:1px solid var(--brd2);border-radius:7px;
+  padding:10px;position:relative;
+  transition:border-color 0.2s;
+}
+.grammar-area:focus-within{border-color:rgba(0,229,176,0.4)}
+.grammar-area textarea{
+  background:transparent;border:none;outline:none;
+  color:var(--grn);font-family:'JetBrains Mono',monospace;
+  font-size:11.5px;width:100%;resize:none;
+  line-height:1.8;min-height:110px;
+  caret-color:var(--acc);
+}
+.grammar-area textarea::placeholder{color:var(--dim);opacity:0.6}
+.grammar-hint{font-size:9px;color:var(--dim);margin-top:6px;line-height:1.6}
+
+/* ─── TECHNIQUE CARDS ─── */
+.tech-grid{display:grid;gap:6px}
+.tech-card{
+  background:var(--bg);border:1px solid var(--brd);
+  border-radius:7px;padding:10px 12px;cursor:pointer;
+  transition:all 0.15s;position:relative;overflow:hidden;
+}
+.tech-card::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:transparent;transition:background 0.15s;border-radius:3px 0 0 3px;
+}
+.tech-card:hover{border-color:var(--brd2);background:var(--bg3)}
+.tech-card.sel{border-color:rgba(0,229,176,0.4);background:rgba(0,229,176,0.05)}
+.tech-card.sel::before{background:var(--grn)}
+.tech-name{font-size:12px;color:var(--txt);font-weight:600;margin-bottom:3px}
+.tech-sub{font-size:9px;color:var(--dim);line-height:1.5}
+.tech-badge{
+  position:absolute;right:10px;top:50%;transform:translateY(-50%);
+  font-size:8px;padding:2px 6px;border-radius:3px;letter-spacing:0.5px;
+}
+.ll-badge{background:rgba(255,184,48,0.15);color:var(--ylw);border:1px solid rgba(255,184,48,0.3)}
+.lr-badge{background:rgba(0,229,176,0.1);color:var(--grn);border:1px solid rgba(0,229,176,0.2)}
+
+/* ─── PARSE BUTTON ─── */
+.parse-btn{
+  margin:14px;
+  padding:12px;
+  background:linear-gradient(135deg,var(--acc) 0%,#c0252e 100%);
+  border:none;color:#fff;border-radius:8px;cursor:pointer;
+  font-family:'Syne',sans-serif;font-weight:700;font-size:13px;
+  letter-spacing:1px;transition:all 0.2s;
+  box-shadow:0 4px 20px rgba(255,62,108,0.3);
+  position:relative;overflow:hidden;
+}
+.parse-btn::before{
+  content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.1),transparent);
+  transition:left 0.4s;
+}
+.parse-btn:hover::before{left:100%}
+.parse-btn:hover{transform:translateY(-1px);box-shadow:0 6px 24px rgba(255,62,108,0.45)}
+.parse-btn:active{transform:translateY(0);box-shadow:0 2px 12px rgba(255,62,108,0.3)}
+
+/* ─── CONTENT AREA ─── */
+.content{
+  flex:1;overflow-y:auto;background:var(--bg);
+  display:flex;flex-direction:column;
+}
+.content::-webkit-scrollbar{width:6px}
+.content::-webkit-scrollbar-track{background:transparent}
+.content::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px}
+
+/* Welcome screen */
+.welcome{
+  flex:1;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;padding:40px;text-align:center;
+}
+.welcome-icon{
+  width:72px;height:72px;border-radius:16px;
+  background:linear-gradient(135deg,rgba(255,62,108,0.2),rgba(168,85,247,0.2));
+  border:1px solid rgba(255,62,108,0.3);
+  display:flex;align-items:center;justify-content:center;
+  font-size:32px;margin:0 auto 20px;
+  animation:pulse 3s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,62,108,0.2)}50%{box-shadow:0 0 0 12px rgba(255,62,108,0)}}
+.welcome h2{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--txt);margin-bottom:10px}
+.welcome p{font-size:11px;color:var(--dim);line-height:1.8;max-width:400px}
+.feature-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:24px;max-width:460px;width:100%}
+.feature-card{
+  background:var(--bg2);border:1px solid var(--brd);border-radius:8px;
+  padding:12px;text-align:left;
+}
+.feature-card h4{font-size:11px;color:var(--acc2);margin-bottom:4px}
+.feature-card p{font-size:10px;color:var(--dim);line-height:1.6}
+
+/* Output header */
+.out-header{
+  padding:14px 20px 0;
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  border-bottom:1px solid var(--brd);padding-bottom:12px;
+  background:var(--bg2);flex-shrink:0;
+}
+.out-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:var(--txt)}
+.badge-status{font-size:9px;padding:3px 9px;border-radius:10px;letter-spacing:0.5px}
+.badge-ok{background:rgba(0,229,176,0.1);color:var(--grn);border:1px solid rgba(0,229,176,0.3)}
+.badge-warn{background:rgba(255,62,108,0.1);color:var(--acc);border:1px solid rgba(255,62,108,0.3)}
+.dots-btn{
+  margin-left:auto;
+  background:var(--bg);border:1px solid var(--brd2);
+  border-radius:8px;padding:6px 12px;cursor:pointer;
+  color:var(--dim2);font-size:13px;letter-spacing:3px;
+  transition:all 0.15s;display:flex;align-items:center;gap:4px;
+}
+.dots-btn:hover{border-color:var(--acc);color:var(--acc);background:rgba(255,62,108,0.05)}
+.dots-hint{font-size:9px;letter-spacing:0.5px;font-family:'JetBrains Mono',monospace}
+
+/* Tabs */
+.tabs{
+  display:flex;gap:0;padding:0 20px;
+  background:var(--bg2);border-bottom:1px solid var(--brd);
+  flex-shrink:0;overflow-x:auto;
+}
+.tab{
+  padding:10px 16px;border-bottom:2px solid transparent;
+  cursor:pointer;font-size:10px;color:var(--dim);
+  letter-spacing:0.8px;white-space:nowrap;
+  transition:all 0.15s;text-transform:uppercase;
+}
+.tab:hover{color:var(--txt);border-bottom-color:var(--brd2)}
+.tab.active{color:var(--acc);border-bottom-color:var(--acc)}
+
+/* Panels */
+.panel-area{flex:1;overflow-y:auto;padding:20px}
+.panel{display:none}
+.panel.active{display:block}
+
+/* Section title */
+.sec{
+  font-size:10px;text-transform:uppercase;letter-spacing:1.5px;
+  color:var(--acc);margin-bottom:12px;
+  display:flex;align-items:center;gap:8px;
+}
+.sec::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,rgba(255,62,108,0.3),transparent)}
+
+/* Info box */
+.info-box{
+  background:rgba(0,229,176,0.04);border:1px solid rgba(0,229,176,0.15);
+  border-radius:7px;padding:12px 16px;margin-bottom:16px;
+  font-size:11px;color:rgba(0,229,176,0.85);line-height:1.8;
+}
+.warn-box{
+  background:rgba(255,62,108,0.04);border:1px solid rgba(255,62,108,0.2);
+  border-radius:7px;padding:12px 16px;margin-bottom:16px;
+  font-size:11px;color:rgba(255,130,150,0.9);line-height:1.8;
+}
+
+/* Sets grid */
+.sets-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:20px}
+.set-card{
+  background:var(--bg2);border:1px solid var(--brd);border-radius:7px;
+  padding:12px;transition:border-color 0.15s;
+}
+.set-card:hover{border-color:var(--brd2)}
+.set-card h5{font-size:10px;color:var(--ylw);margin-bottom:6px;letter-spacing:0.5px}
+.set-card .val{color:var(--txt);font-size:11px;line-height:1.7}
+.set-card .empty{color:var(--dim);font-style:italic;font-size:10px}
+
+/* Tables */
+.tbl-wrap{overflow-x:auto;margin-bottom:20px}
+table{width:100%;border-collapse:collapse;font-size:11px;min-width:400px}
+thead th{
+  background:rgba(255,62,108,0.12);color:var(--acc2);
+  padding:8px 12px;border:1px solid rgba(255,62,108,0.2);
+  text-align:center;font-weight:600;font-size:10px;letter-spacing:0.5px;
+  white-space:nowrap;
+}
+thead th.goto-h{background:rgba(255,184,48,0.08);color:var(--ylw);border-color:rgba(255,184,48,0.15)}
+td{
+  padding:6px 10px;border:1px solid rgba(255,255,255,0.06);
+  text-align:center;font-size:11px;color:var(--txt);
+}
+td.nt-col{color:var(--acc);font-weight:600;background:rgba(255,62,108,0.05)}
+td.shift{color:var(--grn)}
+td.reduce{color:var(--ylw)}
+td.accept{color:var(--blu);font-weight:700}
+td.conflict-c{color:var(--acc);background:rgba(255,62,108,0.1)}
+td.empty-c{color:rgba(255,255,255,0.1)}
+td.prod{color:var(--grn);font-size:10px}
+tr:hover td{background:rgba(255,255,255,0.02)}
+td.goto-col{color:var(--ylw)}
+
+/* DFA SVG container */
+.dfa-wrap{
+  background:var(--bg2);border:1px solid var(--brd);border-radius:8px;
+  overflow-x:auto;padding:16px;margin-bottom:20px;
+}
+.dfa-wrap svg{display:block}
+
+/* Productions */
+.prod-table{width:100%;border-collapse:collapse;font-size:12px}
+.prod-table tr{border-bottom:1px solid var(--brd)}
+.prod-table tr:hover{background:rgba(255,255,255,0.02)}
+.prod-table td{padding:8px 12px}
+.prod-num{color:var(--dim);font-size:10px;width:40px}
+.prod-lhs{color:var(--acc);font-weight:600;width:60px}
+.prod-arrow{color:var(--dim);width:30px;text-align:center}
+.prod-rhs{color:var(--grn)}
+
+/* Steps overlay */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.88);
+  display:none;align-items:center;justify-content:center;z-index:1000;
+  backdrop-filter:blur(6px);
+}
+.overlay.show{display:flex}
+.steps-box{
+  background:var(--bg2);border:1px solid var(--brd2);border-radius:12px;
+  width:92%;max-width:820px;max-height:88vh;overflow-y:auto;
+  box-shadow:0 24px 80px rgba(0,0,0,0.8);
+  display:flex;flex-direction:column;
+}
+.steps-box::-webkit-scrollbar{width:5px}
+.steps-box::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px}
+.steps-header{
+  padding:20px 24px;border-bottom:1px solid var(--brd);
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;position:sticky;top:0;background:var(--bg2);z-index:1;
+}
+.steps-header h2{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--txt)}
+.close-btn{
+  background:transparent;border:1px solid var(--brd2);
+  color:var(--dim);width:30px;height:30px;border-radius:50%;
+  cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;
+  transition:all 0.15s;
+}
+.close-btn:hover{border-color:var(--acc);color:var(--acc)}
+.steps-body{padding:20px 24px}
+.step-item{
+  margin-bottom:16px;padding:16px;
+  background:rgba(255,255,255,0.02);
+  border-left:3px solid var(--grn);border-radius:0 8px 8px 0;
+  animation:fadeIn 0.3s ease forwards;opacity:0;
+}
+@keyframes fadeIn{to{opacity:1}}
+.step-item h4{color:var(--grn);font-size:11px;margin-bottom:8px;letter-spacing:0.5px}
+.step-item .body{color:var(--dim2);font-size:11px;line-height:1.9}
+.step-item .body code{
+  color:var(--ylw);background:rgba(255,184,48,0.1);
+  padding:1px 6px;border-radius:3px;font-size:11px;
+}
+.step-item .body b{color:var(--txt)}
+.step-item.conflict{border-left-color:var(--acc)}
+.step-item.ok{border-left-color:var(--grn)}
+
+/* Scrollbars */
+.sidebar::-webkit-scrollbar,.panel-area::-webkit-scrollbar{width:4px}
+.sidebar::-webkit-scrollbar-thumb,.panel-area::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+
+/* Responsive */
+@media(max-width:700px){
+  .main{flex-direction:column}
+  .sidebar{width:100%;max-height:40vh;overflow-y:auto}
+  .feature-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="logo">
+      <div class="logo-icon">PL</div>
+      <div>
+        ParseLab
+        <div class="logo-sub">COMPILER DESIGN TOOLKIT</div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button class="tbtn" onclick="loadEx('arith')">▸ Arithmetic</button>
+      <button class="tbtn" onclick="loadEx('simple')">▸ Simple</button>
+      <button class="tbtn" onclick="loadEx('dangling')">▸ Dangling Else</button>
+      <button class="tbtn" onclick="loadEx('balanced')">▸ Balanced Parens</button>
+      <button class="tbtn red" onclick="clearAll()">✕ Clear</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-section">
+        <div class="s-label">Grammar Input</div>
+        <div class="grammar-area">
+          <textarea id="grammarIn" rows="7" placeholder="E -> E + T | T&#10;T -> T * F | F&#10;F -> ( E ) | id">E -> E + T | T
+T -> T * F | F
+F -> ( E ) | id</textarea>
+        </div>
+        <div class="grammar-hint">
+          Format: <span style="color:var(--grn)">A -> B C | d | ε</span><br>
+          One production per line. Use | for alternatives.
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="s-label">Select Technique</div>
+        <div class="tech-grid">
+          <div class="tech-card sel" id="card-ll1" onclick="selTech('ll1')">
+            <div class="tech-name">LL(1) Parser</div>
+            <div class="tech-sub">Predictive top-down parsing</div>
+            <span class="tech-badge ll-badge">TOP-DOWN</span>
+          </div>
+          <div class="tech-card" id="card-slr1" onclick="selTech('slr1')">
+            <div class="tech-name">SLR(1) Parser</div>
+            <div class="tech-sub">Simple LR with FOLLOW sets</div>
+            <span class="tech-badge lr-badge">BOTTOM-UP</span>
+          </div>
+          <div class="tech-card" id="card-clr1" onclick="selTech('clr1')">
+            <div class="tech-name">CLR(1) / LR(1)</div>
+            <div class="tech-sub">Canonical LR with lookaheads</div>
+            <span class="tech-badge lr-badge">BOTTOM-UP</span>
+          </div>
+          <div class="tech-card" id="card-lalr" onclick="selTech('lalr')">
+            <div class="tech-name">LALR(1) Parser</div>
+            <div class="tech-sub">Merged LR states</div>
+            <span class="tech-badge lr-badge">BOTTOM-UP</span>
+          </div>
+        </div>
+      </div>
+
+      <button class="parse-btn" onclick="runParser()">⚙ GENERATE PARSING TABLE</button>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content" id="content">
+      <div class="welcome">
+        <div class="welcome-icon">⚙</div>
+        <h2>Parsing Table Constructor</h2>
+        <p>Enter a context-free grammar, choose a parsing technique, and generate the full parsing table, DFA automaton, and step-by-step construction walkthrough.</p>
+        <div class="feature-grid">
+          <div class="feature-card"><h4>LL(1)</h4><p>First/Follow sets, predictive parse table, recursive-descent DFA</p></div>
+          <div class="feature-card"><h4>SLR / CLR / LALR</h4><p>LR item sets, canonical automaton, action & goto tables</p></div>
+          <div class="feature-card"><h4>DFA Visualization</h4><p>State diagram of the LR automaton or LL(1) predictive parse flow</p></div>
+          <div class="feature-card"><h4>Step-by-step</h4><p>Click ⋯ to see full construction from grammar to final table</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STEPS OVERLAY -->
+<div class="overlay" id="overlay">
+  <div class="steps-box">
+    <div class="steps-header">
+      <h2 id="stepsTitle">Construction Steps</h2>
+      <button class="close-btn" onclick="closeSteps()">✕</button>
+    </div>
+    <div class="steps-body" id="stepsBody"></div>
+  </div>
+</div>
+
+<script>
+let tech = 'll1';
+let result = null;
+
+const examples = {
+  arith:`E -> E + T | T\nT -> T * F | F\nF -> ( E ) | id`,
+  simple:`S -> a S b | a b`,
+  dangling:`S -> if E then S | if E then S else S | a\nE -> b`,
+  balanced:`S -> ( S ) | S S | ε`
+};
+
+function loadEx(k){ document.getElementById('grammarIn').value = examples[k]; }
+function clearAll(){ document.getElementById('grammarIn').value=''; renderWelcome(); }
+
+function selTech(t){
+  tech = t;
+  document.querySelectorAll('.tech-card').forEach(c=>c.classList.remove('sel'));
+  document.getElementById('card-'+t).classList.add('sel');
+}
+
+function renderWelcome(){
+  document.getElementById('content').innerHTML = `<div class="welcome"><div class="welcome-icon">⚙</div><h2>Parsing Table Constructor</h2><p>Enter a CFG, select a technique, and click Generate.</p></div>`;
+}
+
+// ─── GRAMMAR PARSING ───
+function parseGrammar(text){
+  const prods={};let start=null;
+  for(const line of text.trim().split('\n')){
+    const m=line.match(/^\s*(\w+)\s*->\s*(.+)/);
+    if(!m) continue;
+    const lhs=m[1];
+    if(!start) start=lhs;
+    if(!prods[lhs]) prods[lhs]=[];
+    prods[lhs].push(...m[2].split('|').map(s=>s.trim().split(/\s+/).filter(Boolean)));
+  }
+  return {prods,start};
+}
+
+function getTerminals(prods){
+  const nts=new Set(Object.keys(prods)),terms=new Set(['$']);
+  for(const alts of Object.values(prods)) for(const alt of alts) for(const s of alt) if(s!=='ε'&&!nts.has(s)) terms.add(s);
+  return [...terms];
+}
+
+// ─── FIRST / FOLLOW ───
+function computeFirst(prods,nts){
+  const F={};
+  for(const nt of nts) F[nt]=new Set();
+  let ch=true;
+  while(ch){ch=false;
+    for(const[lhs,alts]of Object.entries(prods)) for(const alt of alts){
+      if(alt[0]==='ε'){if(!F[lhs].has('ε')){F[lhs].add('ε');ch=true;}continue;}
+      let nl=true;
+      for(const s of alt){
+        if(!nts.has(s)){if(!F[lhs].has(s)){F[lhs].add(s);ch=true;}nl=false;break;}
+        for(const x of F[s]) if(x!=='ε'&&!F[lhs].has(x)){F[lhs].add(x);ch=true;}
+        if(!F[s].has('ε')){nl=false;break;}
+      }
+      if(nl&&!F[lhs].has('ε')){F[lhs].add('ε');ch=true;}
+    }
+  }
+  return F;
+}
+
+function computeFollow(prods,start,F,nts){
+  const FO={};
+  for(const nt of nts) FO[nt]=new Set();
+  FO[start].add('$');
+  let ch=true;
+  while(ch){ch=false;
+    for(const[lhs,alts]of Object.entries(prods)) for(const alt of alts){
+      for(let i=0;i<alt.length;i++){
+        const s=alt[i];if(!nts.has(s))continue;
+        let nl=true;
+        for(let j=i+1;j<alt.length;j++){
+          const nx=alt[j];
+          if(!nts.has(nx)){if(!FO[s].has(nx)){FO[s].add(nx);ch=true;}nl=false;break;}
+          for(const x of F[nx]) if(x!=='ε'&&!FO[s].has(x)){FO[s].add(x);ch=true;}
+          if(!F[nx].has('ε')){nl=false;break;}
+        }
+        if(nl) for(const x of FO[lhs]) if(!FO[s].has(x)){FO[s].add(x);ch=true;}
+      }
+    }
+  }
+  return FO;
+}
+
+// ─── LL(1) TABLE ───
+function buildLL1(prods,start,F,FO,nts,terms){
+  const tbl={},conf=[];
+  for(const nt of nts){tbl[nt]={};for(const t of terms) tbl[nt][t]=[];}
+  for(const[lhs,alts]of Object.entries(prods)){
+    for(const alt of alts){
+      let fs=new Set(),nl=true;
+      if(alt[0]==='ε'){fs.add('ε');}else{
+        for(const s of alt){
+          if(!nts.has(s)){fs.add(s);nl=false;break;}
+          for(const x of F[s]) if(x!=='ε') fs.add(x);
+          if(!F[s].has('ε')){nl=false;break;}
+        }
+        if(nl) fs.add('ε');
+      }
+      for(const t of fs) if(t!=='ε'&&terms.includes(t)) tbl[lhs][t].push(alt);
+      if(fs.has('ε')||nl===false&&fs.has('ε')){
+        for(const t of FO[lhs]) tbl[lhs][t].push(alt);
+      }
+      if(alt[0]==='ε'||nl){
+        for(const t of FO[lhs]) tbl[lhs][t].push(alt);
+      }
+    }
+  }
+  // deduplicate and detect conflicts
+  let hasConflict=false;
+  for(const nt of nts) for(const t of terms){
+    const cell=tbl[nt][t];
+    const unique=[...new Map(cell.map(a=>[JSON.stringify(a),a])).values()];
+    if(unique.length>1) hasConflict=true;
+    tbl[nt][t]=unique;
+  }
+  return{tbl,hasConflict};
+}
+
+// ─── LR ITEMS ───
+function lrClosure(items,augProds,firstSets,nts,type){
+  const set=[...items],seen=new Set(items.map(i=>JSON.stringify(i)));
+  let i=0;
+  while(i<set.length){
+    const[lhs,alt,dot,la]=set[i++];
+    if(dot<alt.length){
+      const sym=alt[dot];
+      if(augProds[sym]){
+        for(const prod of augProds[sym]){
+          let las=new Set();
+          if(type==='clr1'||type==='lalr'){
+            const rest=alt.slice(dot+1).concat([la]);
+            let nl=true;
+            for(const s of rest){
+              if(!nts.has(s)){las.add(s);nl=false;break;}
+              for(const x of(firstSets[s]||new Set())) if(x!=='ε') las.add(x);
+              if(!(firstSets[s]||new Set()).has('ε')){nl=false;break;}
+            }
+            if(nl) las.add('$');
+          }else las.add('');
+          for(const lah of las){
+            const key=JSON.stringify([sym,prod,0,lah]);
+            if(!seen.has(key)){seen.add(key);set.push([sym,prod,0,lah]);}
+          }
+        }
+      }
+    }
+  }
+  return set;
+}
+
+function sortK(items){return[...items].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));}
+
+function buildLRAutomaton(prods,start,type){
+  const aug=start+"'";
+  const augP={[aug]:[[start]],...prods};
+  const nts=new Set(Object.keys(augP));
+  const FS=computeFirst(augP,nts);
+  const i0=lrClosure([[aug,[start],0,'$']],augP,FS,nts,type);
+  const states=[i0];
+  const stMap=new Map([[JSON.stringify(sortK(i0)),0]]);
+  const trans=[];
+  let idx=0;
+  while(idx<states.length){
+    const st=states[idx];
+    const syms=new Set();
+    for(const[,alt,dot]of st) if(dot<alt.length) syms.add(alt[dot]);
+    for(const sym of syms){
+      const moved=st.filter(([,alt,dot])=>dot<alt.length&&alt[dot]===sym)
+                     .map(([lhs,alt,dot,la])=>[lhs,alt,dot+1,la]);
+      const next=lrClosure(moved,augP,FS,nts,type);
+      const key=JSON.stringify(sortK(next));
+      let nid;
+      if(!stMap.has(key)){nid=states.length;states.push(next);stMap.set(key,nid);}
+      else nid=stMap.get(key);
+      trans.push([idx,sym,nid]);
+    }
+    idx++;
+  }
+  return{states,trans,aug,augP,nts};
+}
+
+function getPNum(augP,lhs,alt){
+  let n=0;
+  for(const[l,alts]of Object.entries(augP)){
+    for(const a of alts){if(l===lhs&&JSON.stringify(a)===JSON.stringify(alt))return n;n++;}
+  }
+  return n;
+}
+
+function buildLRTable(prods,start,F,FO,nts,terms,type){
+  const{states,trans,aug,augP}=buildLRAutomaton(prods,start,type);
+  const tbl=states.map(()=>({}));
+  let hasConflict=false;
+  for(const[from,sym,to]of trans){
+    if(augP[sym]&&sym!==aug) tbl[from]['G:'+sym]=to;
+    else if(!augP[sym]){
+      if(tbl[from][sym]&&tbl[from][sym]!=='s'+to) hasConflict=true;
+      tbl[from][sym]='s'+to;
+    }
+  }
+  for(let i=0;i<states.length;i++){
+    for(const[lhs,alt,dot,la]of states[i]){
+      if(dot===alt.length){
+        if(lhs===aug){tbl[i]['$']='acc';continue;}
+        const pn=getPNum(augP,lhs,alt);
+        let fset;
+        if(type==='slr1') fset=FO[lhs]||new Set(['$']);
+        else fset=la?new Set([la]):FO[lhs]||new Set(['$']);
+        for(const t of fset){
+          if(tbl[i][t]&&tbl[i][t]!=='r'+pn) hasConflict=true;
+          tbl[i][t]='r'+pn;
+        }
+      }
+    }
+  }
+  return{tbl,states,trans,aug,augP,hasConflict};
+}
+
+// ─── MAIN RUN ───
+function runParser(){
+  const txt=document.getElementById('grammarIn').value.trim();
+  if(!txt){alert('Please enter a grammar!');return;}
+  const{prods,start}=parseGrammar(txt);
+  if(!start){alert('Invalid grammar format!');return;}
+  const nts=new Set(Object.keys(prods));
+  const terms=getTerminals(prods);
+  const F=computeFirst(prods,nts);
+  const FO=computeFollow(prods,start,F,nts);
+  let res={prods,start,nts,terms,F,FO,type:tech};
+  if(tech==='ll1'){
+    const{tbl,hasConflict}=buildLL1(prods,start,F,FO,nts,terms);
+    res={...res,tbl,hasConflict};
+  }else{
+    const r=buildLRTable(prods,start,F,FO,nts,terms,tech);
+    res={...res,...r};
+  }
+  result=res;
+  renderOutput(res);
+}
+
+// ─── RENDER OUTPUT ───
+function renderOutput(r){
+  const names={ll1:'LL(1) Predictive Parser',slr1:'SLR(1) Parser',clr1:'CLR(1) / LR(1) Parser',lalr:'LALR(1) Parser'};
+  const el=document.getElementById('content');
+  el.innerHTML=`
+  <div class="out-header">
+    <div class="out-title">${names[r.type]}</div>
+    <span class="badge-status badge-ok">✓ Generated</span>
+    ${r.hasConflict?'<span class="badge-status badge-warn">⚠ Conflict Detected</span>':''}
+    <button class="dots-btn" onclick="showSteps()">
+      <span style="letter-spacing:3px;font-size:16px">•••</span>
+      <span class="dots-hint">STEPS</span>
+    </button>
+  </div>
+  <div class="tabs">
+    <div class="tab active" onclick="swTab(this,'tSets')">FIRST / FOLLOW</div>
+    <div class="tab" onclick="swTab(this,'tTable')">Parsing Table</div>
+    <div class="tab" onclick="swTab(this,'tDFA')">DFA / Automaton</div>
+    <div class="tab" onclick="swTab(this,'tProds')">Productions</div>
+  </div>
+  <div class="panel-area">
+    ${r.hasConflict?'<div class="warn-box">⚠ Conflict detected — grammar may not be strictly '+names[r.type].replace(' Parser','')+'. Displaying best-effort table.</div>':''}
+    <div class="panel active" id="tSets">${renderSets(r)}</div>
+    <div class="panel" id="tTable">${r.type==='ll1'?renderLL1Table(r):renderLRTable(r)}</div>
+    <div class="panel" id="tDFA">${r.type==='ll1'?renderLL1DFA(r):renderLRDFA(r)}</div>
+    <div class="panel" id="tProds">${renderProds(r)}</div>
+  </div>`;
+}
+
+function swTab(el,id){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  const p=document.getElementById(id);if(p)p.classList.add('active');
+}
+
+function renderSets(r){
+  const nts=[...r.nts];
+  let h=`<div class="sec">FIRST Sets</div><div class="sets-grid">`;
+  for(const nt of nts){
+    const vals=[...r.F[nt]];
+    h+=`<div class="set-card"><h5>FIRST(${nt})</h5><div class="val">{ ${vals.length?vals.join(', '):'∅'} }</div></div>`;
+  }
+  h+=`</div><div class="sec">FOLLOW Sets</div><div class="sets-grid">`;
+  for(const nt of nts){
+    const vals=[...r.FO[nt]];
+    h+=`<div class="set-card"><h5>FOLLOW(${nt})</h5><div class="val">{ ${vals.length?vals.join(', '):'∅'} }</div></div>`;
+  }
+  return h+'</div>';
+}
+
+function renderLL1Table(r){
+  const nts=[...r.nts];
+  const terms=r.terms.filter(t=>t!=='ε');
+  let h=`<div class="sec">LL(1) Predictive Parsing Table M[A, t]</div>`;
+  h+=`<div class="info-box">Each cell M[A,t] contains the production to use when non-terminal A is on top of stack and t is the current input token.</div>`;
+  h+=`<div class="tbl-wrap"><table><thead><tr><th>NT \\ Terminal</th>`;
+  for(const t of terms) h+=`<th>${t}</th>`;
+  h+=`</tr></thead><tbody>`;
+  for(const nt of nts){
+    h+=`<tr><td class="nt-col">${nt}</td>`;
+    for(const t of terms){
+      const cell=r.tbl[nt][t]||[];
+      if(!cell.length) h+=`<td class="empty-c">—</td>`;
+      else if(cell.length>1) h+=`<td class="conflict-c">${cell.map(a=>nt+'→'+a.join(' ')).join(' | ')}</td>`;
+      else h+=`<td class="prod">${nt} → ${cell[0].join(' ')}</td>`;
+    }
+    h+=`</tr>`;
+  }
+  return h+`</tbody></table></div>`;
+}
+
+function renderLRTable(r){
+  const{tbl,states,augP}=r;
+  const terms=r.terms.filter(t=>t!=='ε');
+  const ntList=Object.keys(r.prods);
+  const tech=r.type.toUpperCase();
+  let h=`<div class="sec">${tech} Action & GOTO Table</div>`;
+  h+=`<div class="info-box">s=Shift, r=Reduce (production number), acc=Accept. GOTO entries are for non-terminal transitions.</div>`;
+  h+=`<div class="tbl-wrap"><table><thead><tr>`;
+  h+=`<th rowspan="2">State</th>`;
+  h+=`<th colspan="${terms.length}" style="background:rgba(0,229,176,0.12);color:var(--grn);border-color:rgba(0,229,176,0.2)">ACTION</th>`;
+  h+=`<th colspan="${ntList.length}" class="goto-h">GOTO</th></tr><tr>`;
+  for(const t of terms) h+=`<th>${t}</th>`;
+  for(const nt of ntList) h+=`<th class="goto-h">${nt}</th>`;
+  h+=`</tr></thead><tbody>`;
+  for(let i=0;i<states.length;i++){
+    h+=`<tr><td class="nt-col">I${i}</td>`;
+    for(const t of terms){
+      const v=tbl[i][t];
+      if(!v) h+=`<td class="empty-c">—</td>`;
+      else if(v==='acc') h+=`<td class="accept">acc</td>`;
+      else if(v[0]==='s') h+=`<td class="shift">${v}</td>`;
+      else h+=`<td class="reduce">${v}</td>`;
+    }
+    for(const nt of ntList){
+      const v=tbl[i]['G:'+nt];
+      h+=v!=null?`<td class="goto-col">${v}</td>`:`<td class="empty-c">—</td>`;
+    }
+    h+=`</tr>`;
+  }
+  return h+`</tbody></table></div>`;
+}
+
+function renderSVGArrow(x1,y1,x2,y2,label,color='#00e5b0'){
+  const dx=x2-x1,dy=y2-y1,len=Math.sqrt(dx*dx+dy*dy)||1;
+  const ox=(dy/len)*8,oy=-(dx/len)*8;
+  const ax=x2+ox-dx/len*12,ay=y2+oy-dy/len*12;
+  const mx=(x1+x2)/2+ox,my=(y1+y2)/2+oy;
+  const lw=label.length*6+10;
+  return `<line x1="${x1+ox}" y1="${y1+oy}" x2="${ax}" y2="${ay}" stroke="${color}" stroke-width="1" marker-end="url(#ar)" opacity="0.7"/>
+  <rect x="${mx-lw/2}" y="${my-9}" width="${lw}" height="14" rx="3" fill="#07070f" opacity="0.85"/>
+  <text x="${mx}" y="${my+2}" text-anchor="middle" font-size="9" fill="${color}" font-family="'JetBrains Mono',monospace">${label}</text>`;
+}
+
+function renderLL1DFA(r){
+  const nts=[...r.nts];
+  const cols=3;
+  const W=760,boxW=180,boxH=70,padX=30,padY=50;
+  const rows=Math.ceil(nts.length/cols)+2;
+  const H=rows*(boxH+padY)+80;
+  let svg=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;background:transparent">`;
+  svg+=`<defs><marker id="ar" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#00e5b0"/></marker></defs>`;
+  svg+=`<text x="${W/2}" y="22" text-anchor="middle" font-size="13" fill="#ff3e6c" font-weight="700" font-family="'Syne',sans-serif">LL(1) Predictive Parse Flow</text>`;
+
+  // Start state
+  const sx=80,sy=55;
+  svg+=`<ellipse cx="${sx}" cy="${sy}" rx="55" ry="22" fill="#1a1a35" stroke="#ff3e6c" stroke-width="2"/>`;
+  svg+=`<text x="${sx}" y="${sy+5}" text-anchor="middle" font-size="11" fill="#e8e8f0" font-family="'JetBrains Mono',monospace">Push $${r.start}</text>`;
+
+  // NT states
+  const positions=[];
+  nts.forEach((nt,i)=>{
+    const col=i%cols,row=Math.floor(i/cols);
+    const x=70+col*(boxW+padX+20);
+    const y=110+row*(boxH+padY);
+    positions.push({x,y,nt});
+    const color=i===0?'#ff3e6c':'#00e5b0';
+    svg+=`<rect x="${x-boxW/2}" y="${y-30}" width="${boxW}" height="${boxH}" rx="6" fill="#0e0e1c" stroke="${color}" stroke-width="${i===0?2:1}"/>`;
+    svg+=`<text x="${x}" y="${y-10}" text-anchor="middle" font-size="12" fill="${color}" font-weight="700" font-family="'JetBrains Mono',monospace">${nt}</text>`;
+    const prds=r.prods[nt]||[];
+    prds.slice(0,2).forEach((alt,j)=>{
+      svg+=`<text x="${x}" y="${y+8+j*13}" text-anchor="middle" font-size="8.5" fill="#9999b8" font-family="'JetBrains Mono',monospace">${nt}→${alt.join(' ')}</text>`;
+    });
+    if(prds.length>2) svg+=`<text x="${x}" y="${y+34}" text-anchor="middle" font-size="8" fill="#6b6b8a">+${prds.length-2} more</text>`;
+    if(i===0) svg+=`<line x1="${sx+55}" y1="${sy}" x2="${x-boxW/2}" y2="${y}" stroke="#ff3e6c" stroke-width="1.5" marker-end="url(#ar)"/>`;
+    else if(i>0){
+      const prev=positions[i-1];
+      svg+=renderSVGArrow(prev.x,prev.y+30,x,y-30,'→');
+    }
+  });
+
+  // Accept state
+  const last=positions[positions.length-1];
+  const ax=W-90,ay=H-40;
+  svg+=`<ellipse cx="${ax}" cy="${ay}" rx="60" ry="22" fill="#13132a" stroke="#ffb830" stroke-width="2"/>`;
+  svg+=`<ellipse cx="${ax}" cy="${ay}" rx="52" ry="15" fill="none" stroke="#ffb830" stroke-width="1" opacity="0.5"/>`;
+  svg+=`<text x="${ax}" y="${ay+5}" text-anchor="middle" font-size="11" fill="#ffb830" font-weight="700" font-family="'JetBrains Mono',monospace">ACCEPT $</text>`;
+  if(last) svg+=`<line x1="${last.x}" y1="${last.y+30}" x2="${ax-40}" y2="${ay-5}" stroke="#ffb830" stroke-width="1.5" marker-end="url(#ar)" stroke-dasharray="5,3"/>`;
+  svg+=`</svg>`;
+  return `<div class="sec">LL(1) Predictive Automaton</div><div class="dfa-wrap">${svg}</div>`;
+}
+
+function renderLRDFA(r){
+  const{states,trans}=r;
+  const max=Math.min(states.length,14);
+  const cols=4,sw=170,sh=90,px=40,py=48;
+  const rows=Math.ceil(max/cols);
+  const W=cols*(sw+px)+px;
+  const H=rows*(sh+py)+py+40;
+
+  function pos(i){
+    return{x:px+i%cols*(sw+px)+sw/2,y:py+Math.floor(i/cols)*(sh+py)+sh/2};
+  }
+
+  let svg=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;background:transparent">`;
+  svg+=`<defs>
+    <marker id="ar" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#00e5b0"/></marker>
+    <marker id="ar2" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#ffb830"/></marker>
+  </defs>`;
+  svg+=`<text x="${W/2}" y="22" text-anchor="middle" font-size="13" fill="#ff3e6c" font-weight="700" font-family="'Syne',sans-serif">${r.type.toUpperCase()} Automaton — Canonical Item Sets (I0..I${max-1}${states.length>max?'+':''})</text>`;
+
+  // Draw transitions
+  const drawnTrans=trans.filter(([f,,t])=>f<max&&t<max).slice(0,40);
+  for(const[from,sym,to]of drawnTrans){
+    const p1=pos(from),p2=pos(to);
+    if(from===to){
+      const lw=sym.length*7+8;
+      svg+=`<path d="M ${p1.x+10} ${p1.y-sh/2} Q ${p1.x+70} ${p1.y-sh/2-36} ${p1.x+sw/2-10} ${p1.y-sh/2+10}" fill="none" stroke="rgba(0,229,176,0.4)" stroke-width="1" marker-end="url(#ar)"/>`;
+      svg+=`<text x="${p1.x+45}" y="${p1.y-sh/2-25}" text-anchor="middle" font-size="9" fill="#00e5b0" font-family="'JetBrains Mono',monospace">${sym}</text>`;
+    }else{
+      const dx=p2.x-p1.x,dy=p2.y-p1.y,len=Math.sqrt(dx*dx+dy*dy)||1;
+      const ox=(dy/len)*7,oy=-(dx/len)*7;
+      const isNT=r.nts&&r.nts.has(sym);
+      const col=isNT?'rgba(255,184,48,0.5)':'rgba(0,229,176,0.5)';
+      const mke=isNT?'url(#ar2)':'url(#ar)';
+      svg+=`<line x1="${p1.x+ox}" y1="${p1.y+oy}" x2="${p2.x+ox-dx/len*10}" y2="${p2.y+oy-dy/len*10}" stroke="${col}" stroke-width="1" marker-end="${mke}"/>`;
+      const mx=(p1.x+p2.x)/2+ox,my=(p1.y+p2.y)/2+oy;
+      const lw=sym.length*6.5+8;
+      svg+=`<rect x="${mx-lw/2}" y="${my-8}" width="${lw}" height="13" rx="2" fill="#07070f" opacity="0.9"/>`;
+      svg+=`<text x="${mx}" y="${my+2.5}" text-anchor="middle" font-size="9" fill="${isNT?'#ffb830':'#00e5b0'}" font-family="'JetBrains Mono',monospace">${sym}</text>`;
+    }
+  }
+
+  // Draw states
+  for(let i=0;i<max;i++){
+    const{x,y}=pos(i);
+    const isAcc=states[i].some(([lhs,alt,dot])=>lhs.includes("'")&&dot===alt.length);
+    const isStart=i===0;
+    const fc=isStart?'#ff3e6c':isAcc?'#ffb830':'rgba(0,229,176,0.7)';
+    svg+=`<rect x="${x-sw/2}" y="${y-sh/2}" width="${sw}" height="${sh}" rx="6" fill="${isAcc?'rgba(255,184,48,0.06)':isStart?'rgba(255,62,108,0.06)':'#0e0e1c'}" stroke="${fc}" stroke-width="${isStart||isAcc?2:1}"/>`;
+    svg+=`<rect x="${x-sw/2}" y="${y-sh/2}" width="${sw}" height="19" rx="4" fill="${isStart?'rgba(255,62,108,0.2)':isAcc?'rgba(255,184,48,0.15)':'rgba(255,255,255,0.04)'}"/>`;
+    svg+=`<text x="${x}" y="${y-sh/2+13}" text-anchor="middle" font-size="10" fill="${fc}" font-weight="700" font-family="'JetBrains Mono',monospace">I${i}${isAcc?' ✓':''}${isStart?' [start]':''}</text>`;
+    const its=states[i].slice(0,3);
+    its.forEach((item,j)=>{
+      const[lhs,alt,dot]=item;
+      const b=alt.slice(0,dot).join(' '),a=alt.slice(dot).join(' ');
+      const lbl=`${lhs}→${b}•${a}`;
+      svg+=`<text x="${x-sw/2+6}" y="${y-sh/2+28+j*16}" font-size="8" fill="#9999b8" font-family="'JetBrains Mono',monospace">${lbl.substring(0,24)}</text>`;
+    });
+    if(states[i].length>3) svg+=`<text x="${x}" y="${y+sh/2-5}" text-anchor="middle" font-size="8" fill="#6b6b8a" font-family="'JetBrains Mono',monospace">+${states[i].length-3} more</text>`;
+  }
+  if(states.length>max) svg+=`<text x="${W/2}" y="${H-8}" text-anchor="middle" font-size="10" fill="#6b6b8a">Showing ${max} of ${states.length} states</text>`;
+  svg+=`</svg>`;
+  return `<div class="sec">LR Automaton — Item Set DFA</div><div class="dfa-wrap">${svg}</div>`;
+}
+
+function renderProds(r){
+  let h=`<div class="sec">Grammar Productions (Augmented)</div>`;
+  let n=0;
+  // Show augmented if LR
+  if(r.augP){
+    for(const[lhs,alts]of Object.entries(r.augP)){
+      for(const alt of alts){
+        h+=`<div style="display:flex;gap:8px;padding:8px 4px;border-bottom:1px solid var(--brd);font-size:12px">
+          <span class="prod-num">P${n++}</span>
+          <span class="prod-lhs">${lhs}</span>
+          <span class="prod-arrow">→</span>
+          <span class="prod-rhs">${alt.join(' ')}</span></div>`;
+      }
+    }
+  }else{
+    for(const[lhs,alts]of Object.entries(r.prods)){
+      for(const alt of alts){
+        h+=`<div style="display:flex;gap:8px;padding:8px 4px;border-bottom:1px solid var(--brd);font-size:12px">
+          <span class="prod-num">P${n++}</span>
+          <span class="prod-lhs">${lhs}</span>
+          <span class="prod-arrow">→</span>
+          <span class="prod-rhs">${alt.join(' ')}</span></div>`;
+      }
+    }
+  }
+  return h;
+}
+
+// ─── STEPS ───
+function showSteps(){
+  if(!result) return;
+  const r=result;
+  const names={ll1:'LL(1)',slr1:'SLR(1)',clr1:'CLR(1)/LR(1)',lalr:'LALR(1)'};
+  document.getElementById('stepsTitle').textContent = names[r.type]+' — Step-by-Step Construction';
+  const ntsArr=[...r.nts];
+  const ns=r.states?r.states.length:'?';
+  const nt=r.trans?r.trans.length:'?';
+  let steps;
+
+  if(r.type==='ll1'){
+    steps=[
+      {title:'Step 1: Identify Grammar Symbols',
+       body:`<b>Non-terminals (NT):</b> { ${ntsArr.join(', ')} }<br><b>Terminals (T):</b> { ${r.terms.join(', ')} }<br><b>Start symbol:</b> ${r.start}<br>Classify every symbol — non-terminals have productions, terminals/tokens are leaf symbols.`},
+      {title:'Step 2: Eliminate Left Recursion',
+       body:`A grammar has direct left recursion if <code>A → Aα</code>. Replace with:<br><code>A → β A'</code> and <code>A' → α A' | ε</code><br>Without this step, a top-down parser would loop infinitely. Left recursion must be fully eliminated for LL(1).`},
+      {title:'Step 3: Left Factoring',
+       body:`Productions sharing a common prefix: <code>A → α β₁ | α β₂</code> must be factored:<br><code>A → α A'</code>, <code>A' → β₁ | β₂</code><br>This ensures at most one production can be predicted from a single lookahead token.`},
+      {title:'Step 4: Compute FIRST Sets',
+       body:ntsArr.map(nt=>`FIRST(${nt}) = { ${[...r.F[nt]].join(', ')||'∅'} }`).join('<br>')+
+       `<br><br><b>Rules:</b> If A → a…, add a. If A → B…, add FIRST(B)\\{ε}. If B can derive ε, continue to next symbol.`},
+      {title:'Step 5: Compute FOLLOW Sets',
+       body:ntsArr.map(nt=>`FOLLOW(${nt}) = { ${[...r.FO[nt]].join(', ')||'∅'} }`).join('<br>')+
+       `<br><br><b>Rules:</b> Add $ to FOLLOW(Start). If A→αBβ, add FIRST(β)\\{ε} to FOLLOW(B). If β can derive ε, add FOLLOW(A) to FOLLOW(B).`},
+      {title:'Step 6: Construct the LL(1) Predictive Table M[A,t]',
+       body:`For each production <code>A → α</code>:<br>1. Compute FIRST(α). For each <code>a ∈ FIRST(α)</code> (a ≠ ε), add <code>A → α</code> to M[A, a].<br>2. If <code>ε ∈ FIRST(α)</code>: for each <code>b ∈ FOLLOW(A)</code> (including $), add <code>A → α</code> to M[A, b].<br>Empty cells are error entries.`},
+      {title:'Step 7: Conflict Detection',
+       body:r.hasConflict?`<span style="color:var(--acc)">⚠ Multiple entries found in some M[A,t] cells — the grammar is NOT strictly LL(1). Consider left factoring or restructuring the grammar.</span>`:`<span style="color:var(--grn)">✓ Each cell has at most one entry. The grammar is LL(1) — deterministic parsing is possible.</span>`},
+      {title:'Step 8: LL(1) Parsing Algorithm',
+       body:`Initialize stack with <code>[$, ${r.start}]</code>. Repeat:<br>1. Let X = stack top, a = current input.<br>2. If X = a = $: <b>Accept</b>.<br>3. If X = a (terminal): pop X, advance input.<br>4. If X is NT: pop X, push M[X,a] (reversed) onto stack.<br>5. If M[X,a] is empty: <b>Syntax Error</b>.`}
+    ];
+  } else {
+    const n=names[r.type];
+    steps=[
+      {title:'Step 1: Augment the Grammar',
+       body:`Add new production: <code>${r.start}' → ${r.start}</code><br>This gives a unique start rule with a single accept state. The augmented grammar avoids ambiguity about when to accept in the LR automaton.`},
+      {title:'Step 2: Compute FIRST and FOLLOW Sets',
+       body:ntsArr.map(nt=>`FIRST(${nt}) = { ${[...r.F[nt]].join(', ')||'∅'} } | FOLLOW(${nt}) = { ${[...r.FO[nt]].join(', ')||'∅'} }`).join('<br>')},
+      {title:'Step 3: Construct the Initial Item Set I₀',
+       body:`Start from kernel item: <code>${r.start}' → •${r.start}</code><br>Apply CLOSURE: for each item <code>[A→α•Bβ]</code>, add <code>[B→•γ]</code> for all productions B→γ.`+
+       (r.type==='clr1'||r.type==='lalr'?`<br>For LR(1): items carry lookahead <code>[A→α•β, a]</code>. Compute lookahead as FIRST(βb).`:`<br>For SLR: items are LR(0) — no lookahead stored.`)},
+      {title:'Step 4: Compute GOTO Transitions',
+       body:`GOTO(I, X) = CLOSURE({ [A→αX•β] | [A→α•Xβ] ∈ I })<br>Computed ${nt} transitions across ${ns} states. Each unique GOTO result becomes a new state if not already seen.`},
+      {title:'Step 5: Build All Item Sets',
+       body:`Starting from I₀, compute GOTO for every grammar symbol. Repeat until no new item sets are created. Total item sets (states): <b>${ns}</b>.`},
+      {title:'Step 6: Fill Action Table',
+       body:`For each state I and item:<br>• <code>[A→α•aβ]</code> (a is terminal): <b>Action[I,a] = shift</b> to GOTO(I,a).<br>• <code>[A→α•]</code> (reduce item): <b>Action[I,b] = reduce</b> by A→α, for `+
+       (r.type==='slr1'?`b ∈ FOLLOW(A).`:`b = lookahead of the item.`)+
+       `<br>• <code>[S'→S•]</code>: <b>Action[I,$] = accept</b>.`},
+      {title:'Step 7: Fill GOTO Table',
+       body:`For each state I and non-terminal A:<br><b>GOTO[I,A] = j</b> where j = GOTO(I,A) state index.<br>Used by the parser after a reduction to find the new state.`+
+       (r.type==='lalr'?`<br><br><b>LALR Merging:</b> States with identical LR(0) cores (same items, different lookaheads) are merged. Their lookaheads are unioned. This compresses ${ns} CLR(1) states.`:``)},
+      {title:'Step 8: Conflict Check & Parsing Algorithm',
+       body:(r.hasConflict?`<span style="color:var(--acc)">⚠ Conflict detected (shift-reduce or reduce-reduce). Grammar may not be ${n} parseable.</span><br>`:`<span style="color:var(--grn)">✓ No conflicts — grammar is ${n}.</span><br>`)+
+       `<br><b>LR Parsing Algorithm:</b><br>Stack = [0], Input = w$. Repeat:<br>1. s = stack top, a = current input.<br>2. If Action[s,a]=shift j: push a,j; advance.<br>3. If Action[s,a]=reduce A→β: pop |β| pairs; push GOTO[new top, A].<br>4. If Action[s,a]=acc: Accept. Else: Error.`}
+    ];
+  }
+
+  const html=steps.map((s,i)=>`
+    <div class="step-item ${s.body.includes('✓')?'ok':s.body.includes('⚠')?'conflict':''}" style="animation-delay:${i*0.06}s">
+      <h4>${s.title}</h4>
+      <div class="body">${s.body}</div>
+    </div>`).join('');
+  document.getElementById('stepsBody').innerHTML=html;
+  document.getElementById('overlay').classList.add('show');
+}
+
+function closeSteps(){
+  document.getElementById('overlay').classList.remove('show');
+}
+document.getElementById('overlay').addEventListener('click',function(e){
+  if(e.target===this) closeSteps();
+});
+
+// Auto-generate on load
+window.addEventListener('load',()=>{
+  setTimeout(()=>runParser(),300);
+});
+</script>
+</body>
+</html>
